@@ -53,6 +53,21 @@ class InferencePipeline:
     def recommend_complementary(self, item_id: str, k: int = 10) -> pd.DataFrame:
         return self.recommender.recommend_complementary(item_id, k=k)
 
+    def assemble_outfit(
+        self,
+        item_ids: list[str],
+        occasion: str | None = None,
+        season: str | None = None,
+        num_outfits: int = 1,
+    ) -> list[dict]:
+        """Compose outfits from a set of catalog item ids (e.g. a user's closet).
+
+        Unlike `recommend_similar`, this doesn't take an uploaded image --
+        it works entirely from item ids already in the recommendation
+        index. See `RecommendationEngine.assemble_outfit`.
+        """
+        return self.recommender.assemble_outfit(item_ids, occasion=occasion, season=season, num_outfits=num_outfits)
+
     def analyze(self, image: Image.Image, k: int = 10) -> dict:
         """Full pipeline for a single uploaded image: classification + similar items.
 

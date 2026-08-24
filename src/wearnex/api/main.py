@@ -15,7 +15,14 @@ from functools import lru_cache
 
 from fastapi import FastAPI, File, HTTPException, UploadFile
 
-from wearnex.api.schemas import AnalyzeResponse, RecommendationsResponse
+from wearnex.api.schemas import (
+    AnalyzeResponse,
+    Outfit,
+    OutfitRequest,
+    OutfitResponse,
+    RecommendationsResponse,
+    RecommendedItem,
+)
 from wearnex.config import AI_NAME, APP_NAME
 from wearnex.data.io import ImageLoadError, load_image_from_bytes
 from wearnex.inference.predict import InferencePipeline
@@ -83,3 +90,31 @@ def recommend_complementary(item_id: str, k: int = 10) -> RecommendationsRespons
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     return RecommendationsResponse(items=items.to_dict(orient="records"))
+
+
+@app.post("/outfit/suggest", response_model=OutfitResponse)
+def suggest_outfit(request: OutfitRequest) -> OutfitResponse:
+    """Assemble outfits from a set of catalog item ids (e.g. a user's closet)."""
+    pipeline = get_pipeline()
+    outfits = pipeline.assemble_outfit(
+        request.item_ids,
+        occasion=request.occasion,
+        season=request.season,
+        num_outfits=request.num_outfits,
+    )
+    return OutfitResponse(
+        occasion=request.occasion,
+        season=request.season,
+        outfits=[
+            Outfit(
+                score=outfit["score"],
+                slots={
+                    slot: RecommendedItem(
+                        item_id=item["item_id"], category=item["category"], image_path=item["image_path"]
+                    )
+                    for slot, item in outfit["slots"].items()
+                },
+            )
+            for outfit in outfits
+        ],
+    )

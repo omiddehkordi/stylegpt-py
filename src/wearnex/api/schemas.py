@@ -22,7 +22,10 @@ class RecommendedItem(BaseModel):
     item_id: str
     category: str
     image_path: str
-    distance: float
+    # Nearest-neighbor distance from a query embedding, for `recommend_*`
+    # results. Outfit-slot items (see `OutfitResponse`) have no single
+    # query point to be a distance *from*, so this stays unset for those.
+    distance: float | None = None
 
 
 class AnalyzeResponse(BaseModel):

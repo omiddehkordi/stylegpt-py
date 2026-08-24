@@ -22,6 +22,7 @@ import pandas as pd
 from sklearn.neighbors import NearestNeighbors
 
 from wearnex.recommendation.compatibility import complementary_categories
+from wearnex.recommendation.outfit import assemble_outfits
 
 REQUIRED_METADATA_COLUMNS = {"item_id", "category", "image_path"}
 
@@ -108,6 +109,26 @@ class RecommendationEngine:
         results = candidate_metadata.iloc[indices[0]].copy()
         results["distance"] = distances[0]
         return results.reset_index(drop=True)
+
+    def assemble_outfit(
+        self,
+        item_ids: list[str],
+        occasion: str | None = None,
+        season: str | None = None,
+        num_outfits: int = 1,
+    ) -> list[dict]:
+        """Compose up to `num_outfits` outfits from `item_ids` (e.g. a closet).
+
+        Unlike `recommend_similar`/`recommend_complementary`, this doesn't
+        search the whole catalog -- it fills outfit slots from the given
+        candidate items, scored by color harmony, style coherence, and
+        occasion/season fit. See `recommendation/outfit.py`.
+        """
+        self._require_index()
+        return assemble_outfits(
+            self.embeddings, self.metadata, item_ids,
+            occasion=occasion, season=season, num_outfits=num_outfits,
+        )
 
     def save(self, path: str | Path) -> None:
         self._require_index()
