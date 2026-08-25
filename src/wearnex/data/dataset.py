@@ -85,10 +85,10 @@ class ClothingDataset(Dataset):
         df = pd.read_csv(csv_path)
         class_to_idx = {name: idx for idx, name in enumerate(categories)}
 
+        df = df[df[label_column].isin(class_to_idx)]
         samples = [
-            (image_root / row[path_column], class_to_idx[row[label_column]])
-            for _, row in df.iterrows()
-            if row[label_column] in class_to_idx
+            (image_root / path, class_to_idx[label])
+            for path, label in zip(df[path_column], df[label_column])
         ]
         return cls(samples, class_to_idx, preprocessor)
 

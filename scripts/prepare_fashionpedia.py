@@ -107,38 +107,46 @@ def main() -> None:
     if args.limit:
         annotations = annotations[: args.limit]
 
+    # Fashionpedia photos are multi-garment -- group by image_id so each
+    # source photo is opened and decoded once, not once per annotation.
+    annotations_by_image: dict[int, list[dict]] = {}
+    for ann in annotations:
+        annotations_by_image.setdefault(ann["image_id"], []).append(ann)
+
     kept = Counter()
     skipped_unmapped = Counter()
     skipped_missing_file = 0
     skipped_tiny = 0
 
-    for ann in tqdm(annotations, desc="cropping instances"):
-        fp_name = category_names.get(ann["category_id"])
-        wearnex_category = FASHIONPEDIA_TO_WEARNEX.get(fp_name)
-        if wearnex_category is None:
-            skipped_unmapped[fp_name] += 1
-            continue
-
-        file_name = image_files.get(ann["image_id"])
+    for image_id, anns in tqdm(annotations_by_image.items(), desc="cropping images"):
+        file_name = image_files.get(image_id)
         image_path = args.images_dir / file_name if file_name else None
         if image_path is None or not image_path.exists():
-            skipped_missing_file += 1
-            continue
-
-        x, y, w, h = ann["bbox"]
-        if w < args.min_size or h < args.min_size:
-            skipped_tiny += 1
+            skipped_missing_file += len(anns)
             continue
 
         with Image.open(image_path) as img:
-            left, top = max(0, int(x)), max(0, int(y))
-            right, bottom = min(img.width, int(x + w)), min(img.height, int(y + h))
-            crop = img.convert("RGB").crop((left, top, right, bottom))
+            img = img.convert("RGB")
+            for ann in anns:
+                fp_name = category_names.get(ann["category_id"])
+                wearnex_category = FASHIONPEDIA_TO_WEARNEX.get(fp_name)
+                if wearnex_category is None:
+                    skipped_unmapped[fp_name] += 1
+                    continue
 
-            out_dir = args.output_dir / wearnex_category
-            out_dir.mkdir(parents=True, exist_ok=True)
-            crop.save(out_dir / f"{ann['image_id']}_{ann['id']}.jpg")
-            kept[wearnex_category] += 1
+                x, y, w, h = ann["bbox"]
+                if w < args.min_size or h < args.min_size:
+                    skipped_tiny += 1
+                    continue
+
+                left, top = max(0, int(x)), max(0, int(y))
+                right, bottom = min(img.width, int(x + w)), min(img.height, int(y + h))
+                crop = img.crop((left, top, right, bottom))
+
+                out_dir = args.output_dir / wearnex_category
+                out_dir.mkdir(parents=True, exist_ok=True)
+                crop.save(out_dir / f"{image_id}_{ann['id']}.jpg")
+                kept[wearnex_category] += 1
 
     print("\nKept per category:")
     for category, count in sorted(kept.items()):

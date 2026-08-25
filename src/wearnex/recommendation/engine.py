@@ -35,6 +35,12 @@ class RecommendationEngine:
         self.embeddings: np.ndarray | None = None
         self.metadata: pd.DataFrame | None = None
         self._index: NearestNeighbors | None = None
+        # item_id -> row index, so lookups don't scan the whole catalog.
+        self._item_id_to_index: dict[str, int] = {}
+        # source category -> (local kNN index, its candidate embeddings,
+        # its candidate metadata), so recommend_complementary doesn't
+        # refit an index on every call for the same source category.
+        self._complementary_cache: dict[str, tuple[NearestNeighbors, np.ndarray, pd.DataFrame] | None] = {}
 
     def build_index(self, embeddings: np.ndarray, metadata: pd.DataFrame) -> None:
         """Fit the index over a catalog's embeddings + metadata.
@@ -53,16 +59,18 @@ class RecommendationEngine:
         self.embeddings = embeddings
         self.metadata = metadata.reset_index(drop=True)
         self._index = NearestNeighbors(metric=self.metric).fit(embeddings)
+        self._item_id_to_index = {item_id: idx for idx, item_id in enumerate(self.metadata["item_id"])}
+        self._complementary_cache = {}
 
     def _require_index(self) -> None:
         if self._index is None:
             raise RuntimeError("Index not built — call build_index() or load() first")
 
     def _item_index(self, item_id: str) -> int:
-        matches = self.metadata.index[self.metadata["item_id"] == item_id]
-        if len(matches) == 0:
-            raise KeyError(f"Unknown item_id: {item_id}")
-        return matches[0]
+        try:
+            return self._item_id_to_index[item_id]
+        except KeyError:
+            raise KeyError(f"Unknown item_id: {item_id}") from None
 
     def get_embedding(self, item_id: str) -> np.ndarray:
         """The catalog embedding for `item_id` -- e.g. for a caller building
@@ -121,16 +129,24 @@ class RecommendationEngine:
         """
         self._require_index()
         query_idx = self._item_index(item_id)
+        query_category = self.metadata.loc[query_idx, "category"]
 
-        target_categories = complementary_categories(self.metadata.loc[query_idx, "category"])
-        candidate_mask = self.metadata["category"].isin(target_categories)
-        if not candidate_mask.any():
+        if query_category not in self._complementary_cache:
+            target_categories = complementary_categories(query_category)
+            candidate_mask = self.metadata["category"].isin(target_categories)
+            if not candidate_mask.any():
+                self._complementary_cache[query_category] = None
+            else:
+                candidate_embeddings = self.embeddings[candidate_mask.to_numpy()]
+                candidate_metadata = self.metadata[candidate_mask].reset_index(drop=True)
+                local_index = NearestNeighbors(metric=self.metric).fit(candidate_embeddings)
+                self._complementary_cache[query_category] = (local_index, candidate_embeddings, candidate_metadata)
+
+        cached = self._complementary_cache[query_category]
+        if cached is None:
             return self.metadata.iloc[0:0].copy()
+        local_index, candidate_embeddings, candidate_metadata = cached
 
-        candidate_embeddings = self.embeddings[candidate_mask.to_numpy()]
-        candidate_metadata = self.metadata[candidate_mask].reset_index(drop=True)
-
-        local_index = NearestNeighbors(metric=self.metric).fit(candidate_embeddings)
         query = self.embeddings[query_idx].reshape(1, -1)
         fetch_k = len(candidate_metadata) if preference_vector is not None else min(k, len(candidate_metadata))
         distances, indices = local_index.kneighbors(query, n_neighbors=fetch_k)
