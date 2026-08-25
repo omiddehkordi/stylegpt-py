@@ -32,13 +32,15 @@ src/wearnex/
   recommendation/
     engine.py             nearest-neighbor index over catalog embeddings
     compatibility.py        category-pairing rules ("what goes with this")
+    outfit.py              slot-based outfit assembly from a candidate pool
+    preferences.py          re-rank by a caller-supplied user preference vector
   training/
     train_classifier.py    supervised training loop for the classifier
     train_embeddings.py     optional fine-tuning loop for the embedding model
   inference/
     predict.py             single entry point: image -> classification + recs
   api/
-    main.py                FastAPI app (/analyze, /recommend/*)
+    main.py                FastAPI app (/analyze, /recommend/*, /outfit/suggest, /items/*/embedding)
     schemas.py              request/response models
 scripts/
   build_index.py           embeds a catalog directory into the recommendation index
@@ -67,6 +69,12 @@ uv lock  # regenerate uv.lock after changing dependencies
   without training anything. `training/train_embeddings.py` is only for
   optionally fine-tuning that pretrained space onto your own catalog/photos
   later (see the module docstring).
+- **Personalization is stateless by design**: `recommend_similar`/`recommend_complementary`
+  accept an optional `preference_vector` and blend it into ranking
+  (`recommendation/preferences.py`), but wearnex-ml has no concept of a
+  "user" and stores no per-user state itself — building/persisting that
+  vector from a user's likes/dislikes (using `GET /items/{item_id}/embedding`
+  to fetch what to fold in) is the caller's job.
 - **Structured but untrained**: the classifier architecture, its training
   loop, and the recommendation engine are complete, runnable code — but the
   classifier needs real labeled data

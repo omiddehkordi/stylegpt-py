@@ -37,6 +37,23 @@ class RecommendationsResponse(BaseModel):
     items: list[RecommendedItem]
 
 
+class ItemEmbeddingResponse(BaseModel):
+    item_id: str
+    embedding: list[float]
+
+
+class ComplementaryRequest(BaseModel):
+    """Optional body for `/recommend/complementary/{item_id}`.
+
+    `preference_vector` is caller-supplied (see `recommendation/preferences.py`)
+    -- wearnex-ml has no concept of a user, so it doesn't build or store this
+    itself.
+    """
+
+    k: int = 10
+    preference_vector: list[float] | None = None
+
+
 class OutfitRequest(BaseModel):
     """Assemble an outfit from a set of candidate items (e.g. a user's closet)."""
 

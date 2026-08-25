@@ -21,8 +21,10 @@ import numpy as np
 import pandas as pd
 from sklearn.neighbors import NearestNeighbors
 
+from wearnex.config import PERSONALIZATION_WEIGHT, PREFERENCE_OVERFETCH_MULTIPLIER
 from wearnex.recommendation.compatibility import complementary_categories
 from wearnex.recommendation.outfit import assemble_outfits
+from wearnex.recommendation.preferences import rerank_by_preference
 
 REQUIRED_METADATA_COLUMNS = {"item_id", "category", "image_path"}
 
@@ -56,42 +58,69 @@ class RecommendationEngine:
         if self._index is None:
             raise RuntimeError("Index not built — call build_index() or load() first")
 
+    def _item_index(self, item_id: str) -> int:
+        matches = self.metadata.index[self.metadata["item_id"] == item_id]
+        if len(matches) == 0:
+            raise KeyError(f"Unknown item_id: {item_id}")
+        return matches[0]
+
+    def get_embedding(self, item_id: str) -> np.ndarray:
+        """The catalog embedding for `item_id` -- e.g. for a caller building
+        a preference vector from items a user liked/disliked."""
+        self._require_index()
+        return self.embeddings[self._item_index(item_id)]
+
     def recommend_similar(
         self,
         query_embedding: np.ndarray,
         k: int = 10,
         exclude_item_id: str | None = None,
+        preference_vector: np.ndarray | None = None,
     ) -> pd.DataFrame:
-        """Top-k catalog items closest to `query_embedding`."""
+        """Top-k catalog items closest to `query_embedding`.
+
+        If `preference_vector` is given (see `recommendation/preferences.py`),
+        over-fetches candidates and re-ranks them by a blend of query
+        similarity and similarity to that vector before truncating to `k`.
+        """
         self._require_index()
         query = np.asarray(query_embedding).reshape(1, -1)
-        fetch_k = k + 1 if exclude_item_id is not None else k
+        fetch_k = k * PREFERENCE_OVERFETCH_MULTIPLIER if preference_vector is not None else k
+        if exclude_item_id is not None:
+            fetch_k += 1
         fetch_k = min(fetch_k, len(self.metadata))
 
         distances, indices = self._index.kneighbors(query, n_neighbors=fetch_k)
         results = self.metadata.iloc[indices[0]].copy()
         results["distance"] = distances[0]
+        candidate_embeddings = self.embeddings[indices[0]]
 
         if exclude_item_id is not None:
-            results = results[results["item_id"] != exclude_item_id]
+            keep = (results["item_id"] != exclude_item_id).to_numpy()
+            results, candidate_embeddings = results[keep], candidate_embeddings[keep]
+
+        if preference_vector is not None:
+            results = rerank_by_preference(results, candidate_embeddings, preference_vector, PERSONALIZATION_WEIGHT)
+
         return results.head(k).reset_index(drop=True)
 
     def recommend_complementary(
         self,
         item_id: str,
         k: int = 10,
+        preference_vector: np.ndarray | None = None,
     ) -> pd.DataFrame:
         """Top-k items whose category pairs well with `item_id`'s category.
 
         Ranks candidates within the compatible-category subset by
         embedding distance to the query item, so suggestions are still
-        stylistically close, not just category-matched at random.
+        stylistically close, not just category-matched at random. If
+        `preference_vector` is given, fetches the whole compatible-category
+        pool and re-ranks it by a blend of query and preference similarity
+        (see `recommendation/preferences.py`) before truncating to `k`.
         """
         self._require_index()
-        matches = self.metadata.index[self.metadata["item_id"] == item_id]
-        if len(matches) == 0:
-            raise KeyError(f"Unknown item_id: {item_id}")
-        query_idx = matches[0]
+        query_idx = self._item_index(item_id)
 
         target_categories = complementary_categories(self.metadata.loc[query_idx, "category"])
         candidate_mask = self.metadata["category"].isin(target_categories)
@@ -103,12 +132,18 @@ class RecommendationEngine:
 
         local_index = NearestNeighbors(metric=self.metric).fit(candidate_embeddings)
         query = self.embeddings[query_idx].reshape(1, -1)
-        fetch_k = min(k, len(candidate_metadata))
+        fetch_k = len(candidate_metadata) if preference_vector is not None else min(k, len(candidate_metadata))
         distances, indices = local_index.kneighbors(query, n_neighbors=fetch_k)
 
         results = candidate_metadata.iloc[indices[0]].copy()
         results["distance"] = distances[0]
-        return results.reset_index(drop=True)
+
+        if preference_vector is not None:
+            results = rerank_by_preference(
+                results, candidate_embeddings[indices[0]], preference_vector, PERSONALIZATION_WEIGHT
+            )
+
+        return results.head(k).reset_index(drop=True)
 
     def assemble_outfit(
         self,

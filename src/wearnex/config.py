@@ -71,6 +71,13 @@ SEASON_CATEGORIES = ["spring", "summer", "fall", "winter"]
 # since a dress fills both "top" and "bottom" at once.
 OUTFIT_SLOTS = ["top", "bottom", "dress", "outerwear", "footwear", "bag", "headwear", "accessory"]
 
+# Personalization: how much a caller-supplied user preference vector
+# (see `recommendation/preferences.py`) shifts recommend_* ranking away
+# from pure query similarity, and how many extra candidates to fetch
+# before re-ranking so personalization has room to reorder results.
+PERSONALIZATION_WEIGHT = 0.3
+PREFERENCE_OVERFETCH_MULTIPLIER = 5
+
 CATEGORY_TO_SLOT: dict[str, str] = {
     "t_shirt": "top",
     "shirt": "top",

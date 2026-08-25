@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import torch
 from PIL import Image
@@ -46,12 +47,21 @@ class InferencePipeline:
     def embed(self, image: Image.Image):
         return self.embedder.encode_images([image])[0]
 
-    def recommend_similar(self, image: Image.Image, k: int = 10) -> pd.DataFrame:
+    def recommend_similar(
+        self, image: Image.Image, k: int = 10, preference_vector: np.ndarray | None = None
+    ) -> pd.DataFrame:
         embedding = self.embed(image)
-        return self.recommender.recommend_similar(embedding, k=k)
+        return self.recommender.recommend_similar(embedding, k=k, preference_vector=preference_vector)
 
-    def recommend_complementary(self, item_id: str, k: int = 10) -> pd.DataFrame:
-        return self.recommender.recommend_complementary(item_id, k=k)
+    def recommend_complementary(
+        self, item_id: str, k: int = 10, preference_vector: np.ndarray | None = None
+    ) -> pd.DataFrame:
+        return self.recommender.recommend_complementary(item_id, k=k, preference_vector=preference_vector)
+
+    def get_item_embedding(self, item_id: str) -> np.ndarray:
+        """A catalog item's embedding, e.g. for a caller building a user
+        preference vector from items they've liked/disliked."""
+        return self.recommender.get_embedding(item_id)
 
     def assemble_outfit(
         self,

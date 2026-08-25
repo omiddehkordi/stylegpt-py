@@ -10,13 +10,17 @@ first request rather than at import time, so the API can still start
 
 from __future__ import annotations
 
+import json
 import logging
 from functools import lru_cache
 
-from fastapi import FastAPI, File, HTTPException, UploadFile
+import numpy as np
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 
 from wearnex.api.schemas import (
     AnalyzeResponse,
+    ComplementaryRequest,
+    ItemEmbeddingResponse,
     Outfit,
     OutfitRequest,
     OutfitResponse,
@@ -68,28 +72,50 @@ async def analyze(file: UploadFile = File(...)) -> AnalyzeResponse:
 
 
 @app.post("/recommend/similar", response_model=RecommendationsResponse)
-async def recommend_similar(file: UploadFile = File(...), k: int = 10) -> RecommendationsResponse:
-    """Return catalog items visually similar to an uploaded photo."""
+async def recommend_similar(
+    file: UploadFile = File(...), k: int = 10, preference_vector: str | None = Form(None)
+) -> RecommendationsResponse:
+    """Return catalog items visually similar to an uploaded photo.
+
+    `preference_vector` (a JSON-encoded array, sent as a form field
+    alongside the file) is caller-supplied -- see `ComplementaryRequest`
+    for why wearnex-ml doesn't build or store this itself.
+    """
     data = await file.read()
     try:
         image = load_image_from_bytes(data)
     except ImageLoadError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
+    pref = np.array(json.loads(preference_vector)) if preference_vector else None
     pipeline = get_pipeline()
-    items = pipeline.recommend_similar(image, k=k)
+    items = pipeline.recommend_similar(image, k=k, preference_vector=pref)
     return RecommendationsResponse(items=items.to_dict(orient="records"))
 
 
-@app.get("/recommend/complementary/{item_id}", response_model=RecommendationsResponse)
-def recommend_complementary(item_id: str, k: int = 10) -> RecommendationsResponse:
+@app.post("/recommend/complementary/{item_id}", response_model=RecommendationsResponse)
+def recommend_complementary(item_id: str, request: ComplementaryRequest = ComplementaryRequest()) -> RecommendationsResponse:
     """Return catalog items that pair well with a known catalog item (by id)."""
+    pref = np.array(request.preference_vector) if request.preference_vector else None
     pipeline = get_pipeline()
     try:
-        items = pipeline.recommend_complementary(item_id, k=k)
+        items = pipeline.recommend_complementary(item_id, k=request.k, preference_vector=pref)
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     return RecommendationsResponse(items=items.to_dict(orient="records"))
+
+
+@app.get("/items/{item_id}/embedding", response_model=ItemEmbeddingResponse)
+def get_item_embedding(item_id: str) -> ItemEmbeddingResponse:
+    """A catalog item's embedding -- e.g. for a caller building a per-user
+    preference vector from items a user liked/disliked (see
+    `recommendation/preferences.py`)."""
+    pipeline = get_pipeline()
+    try:
+        embedding = pipeline.get_item_embedding(item_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    return ItemEmbeddingResponse(item_id=item_id, embedding=embedding.tolist())
 
 
 @app.post("/outfit/suggest", response_model=OutfitResponse)
