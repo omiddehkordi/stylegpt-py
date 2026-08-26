@@ -14,21 +14,19 @@ from __future__ import annotations
 from wearnex.config import OCCASION_CATEGORIES, OUTFIT_STYLES
 
 _PAIRINGS: dict[str, list[str]] = {
-    "t_shirt": ["jeans", "shorts", "pants", "jacket"],
-    "shirt": ["pants", "jeans", "skirt"],
-    "sweater": ["jeans", "pants", "skirt", "coat"],
+    "top": ["jeans", "pants", "shorts", "jacket", "skirt", "coat"],
     "hoodie": ["jeans", "pants", "shorts"],
-    "jacket": ["t_shirt", "shirt", "jeans", "pants"],
-    "coat": ["sweater", "dress", "pants"],
+    "jacket": ["top", "jeans", "pants"],
+    "coat": ["top", "dress", "pants"],
     "dress": ["jacket", "coat", "shoes", "bag"],
-    "skirt": ["shirt", "sweater", "t_shirt"],
-    "shorts": ["t_shirt", "hoodie"],
-    "pants": ["shirt", "t_shirt", "sweater", "jacket"],
-    "jeans": ["t_shirt", "shirt", "sweater", "jacket", "hoodie"],
+    "skirt": ["top"],
+    "shorts": ["top", "hoodie"],
+    "pants": ["top", "jacket"],
+    "jeans": ["top", "jacket", "hoodie"],
     "shoes": ["dress", "jeans", "pants", "skirt", "shorts"],
     "bag": ["dress", "jeans", "pants", "skirt"],
-    "hat": ["t_shirt", "jacket", "hoodie"],
-    "accessory": ["dress", "shirt", "sweater"],
+    "hat": ["top", "jacket", "hoodie"],
+    "accessory": ["dress", "top"],
 }
 
 

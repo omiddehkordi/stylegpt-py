@@ -17,7 +17,7 @@ from pathlib import Path
 
 import torch
 import torch.nn as nn
-from torch.utils.data import DataLoader, random_split
+from torch.utils.data import DataLoader, Subset, random_split
 from tqdm import tqdm
 
 from wearnex.config import DEFAULT_TRAINING_CONFIG, MODELS_DIR
@@ -80,11 +80,18 @@ def main() -> None:
 
     val_size = int(len(full_dataset) * args.val_split)
     train_size = len(full_dataset) - val_size
-    train_set, val_set = random_split(
-        full_dataset, [train_size, val_size], generator=torch.Generator().manual_seed(args.seed)
+    train_split, val_split = random_split(
+        range(len(full_dataset)), [train_size, val_size], generator=torch.Generator().manual_seed(args.seed)
     )
-    # Validation should be deterministic, not train-time-augmented.
-    val_set.dataset.preprocessor = ClothingPreprocessor(mode="eval")
+    # Validation should be deterministic, not train-time-augmented. Use a
+    # separate ClothingDataset instance (same samples/class_to_idx) for
+    # eval-mode preprocessing rather than swapping `full_dataset`'s
+    # preprocessor -- train_set and val_set are both Subsets wrapping the
+    # *same* dataset object, so mutating it in place silently disabled
+    # augmentation for the train split too.
+    val_dataset = ClothingDataset(full_dataset.samples, full_dataset.class_to_idx, preprocessor=ClothingPreprocessor(mode="eval"))
+    train_set = Subset(full_dataset, train_split.indices)
+    val_set = Subset(val_dataset, val_split.indices)
 
     train_loader = DataLoader(train_set, batch_size=args.batch_size, shuffle=True, num_workers=DEFAULT_TRAINING_CONFIG.num_workers)
     val_loader = DataLoader(val_set, batch_size=args.batch_size, shuffle=False, num_workers=DEFAULT_TRAINING_CONFIG.num_workers)

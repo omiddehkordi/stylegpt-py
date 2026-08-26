@@ -135,14 +135,25 @@ class ClothingPreprocessor:
         return transforms.Compose(ops)
 
     def preprocess_image(self, image: Image.Image) -> Image.Image:
-        """Apply the non-tensor steps, returning a PIL image (useful for previews/debugging)."""
+        """Apply the non-tensor steps, returning a PIL image (useful for previews/debugging).
+
+        Resizes down to `image_size` before denoise/contrast rather than
+        after: bilateral filtering and CLAHE cost scales with pixel
+        count, and a source photo can be many times larger than the
+        224x224 the model actually sees, so running them post-resize is
+        substantially cheaper for the same visual effect. (This does
+        change the exact pixel values a checkpoint trained under the old
+        ordering was trained on -- only safe to change alongside a
+        retrain.)
+        """
         if self.crop_subject:
             image = crop_to_subject(image)
+        image = resize_with_padding(image, self.image_size)
         if self.reduce_noise:
             image = denoise(image)
         if self.boost_contrast:
             image = enhance_contrast(image)
-        return resize_with_padding(image, self.image_size)
+        return image
 
     def to_tensor(self, image: Image.Image) -> torch.Tensor:
         """Tensor-ify an already-cleaned image (see `preprocess_image`).

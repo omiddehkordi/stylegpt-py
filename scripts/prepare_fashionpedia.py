@@ -41,10 +41,15 @@ from wearnex.config import CLOTHING_CATEGORIES, PROCESSED_DIR, RAW_DIR
 #     so they're dropped instead. Extend `CLOTHING_CATEGORIES` and this
 #     mapping together if you want to keep them.
 FASHIONPEDIA_TO_WEARNEX: dict[str, str | None] = {
-    "shirt, blouse": "shirt",
-    "top, t-shirt, sweatshirt": "t_shirt",
-    "sweater": "sweater",
-    "cardigan": "sweater",
+    # These four all collapse to "top": Fashionpedia's own categories
+    # already blur shirt/t-shirt/sweater boundaries (a sweatshirt is
+    # bucketed with t-shirts, a cardigan with sweaters), and a model
+    # trained on the three-way split confused them heavily in practice
+    # (see CLOTHING_CATEGORIES in config.py).
+    "shirt, blouse": "top",
+    "top, t-shirt, sweatshirt": "top",
+    "sweater": "top",
+    "cardigan": "top",
     "jacket": "jacket",
     "vest": None,
     "pants": "pants",

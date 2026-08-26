@@ -25,10 +25,13 @@ IMAGENET_STD = (0.229, 0.224, 0.225)
 
 # Garment categories the classifier predicts. Replace/extend to match
 # whatever labeled dataset is used for training (e.g. DeepFashion2).
+# "top" merges what used to be t_shirt/shirt/sweater: Fashionpedia's own
+# source categories don't cleanly separate them either ("top, t-shirt,
+# sweatshirt" vs. "shirt, blouse"), and the classifier trained on the
+# three-way split confused them heavily (shirt 41.6%, sweater 21.2%
+# held-out accuracy) -- see scripts/prepare_fashionpedia.py.
 CLOTHING_CATEGORIES = [
-    "t_shirt",
-    "shirt",
-    "sweater",
+    "top",
     "hoodie",
     "jacket",
     "coat",
@@ -84,9 +87,7 @@ PERSONALIZATION_WEIGHT = 0.3
 PREFERENCE_OVERFETCH_MULTIPLIER = 5
 
 CATEGORY_TO_SLOT: dict[str, str] = {
-    "t_shirt": "top",
-    "shirt": "top",
-    "sweater": "top",
+    "top": "top",
     "hoodie": "top",
     "jacket": "outerwear",
     "coat": "outerwear",

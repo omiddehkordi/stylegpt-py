@@ -13,7 +13,7 @@ def _catalog():
     # Orthogonal one-hot-ish embeddings so cosine similarity is easy to reason about.
     metadata = pd.DataFrame(
         [
-            {"item_id": "shirt1", "category": "shirt", "color": "blue", "image_path": "a"},
+            {"item_id": "shirt1", "category": "top", "color": "blue", "image_path": "a"},
             {"item_id": "jeans1", "category": "jeans", "color": "blue", "image_path": "b"},
             {"item_id": "shoes1", "category": "shoes", "color": "white", "image_path": "c"},
             {"item_id": "dress1", "category": "dress", "color": "red", "image_path": "d"},

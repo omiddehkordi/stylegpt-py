@@ -24,7 +24,7 @@ def _similarity_catalog():
 def _complementary_catalog():
     metadata = pd.DataFrame(
         [
-            {"item_id": "shirt_q", "category": "shirt", "image_path": "a"},
+            {"item_id": "shirt_q", "category": "top", "image_path": "a"},
             {"item_id": "jeans_near", "category": "jeans", "image_path": "b"},
             {"item_id": "jeans_far", "category": "jeans", "image_path": "c"},
         ]
