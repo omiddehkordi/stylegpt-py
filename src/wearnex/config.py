@@ -64,6 +64,11 @@ OCCASION_CATEGORIES = [
     "holiday", "casual_outing",
 ]
 
+STYLE_CATEGORIES = [
+    "bohemian", "preppy", "punk", "goth", "vintage", "retro", "minimalist",
+    "streetwear", "athleisure", "classic", "chic", "edgy", "romantic", "grunge", "artsy",
+]
+
 SEASON_CATEGORIES = ["spring", "summer", "fall", "winter"]
 
 # The structural positions an outfit assembler fills, and which
