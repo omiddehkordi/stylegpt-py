@@ -37,6 +37,11 @@ class EmbeddingExtractor(nn.Module):
         self._clip_transform = clip_transform
         self._cleanup = ClothingPreprocessor(mode="eval")
 
+    def to_clip_tensor(self, image: Image.Image) -> torch.Tensor:
+        """CLIP-ify an already-cleaned image (see `ClothingPreprocessor.to_tensor`
+        for why this is split out from `preprocess_image`)."""
+        return self._clip_transform(image)
+
     def preprocess_image(self, image: Image.Image) -> torch.Tensor:
         """PIL image -> a single CLIP-ready tensor (not yet batched).
 
@@ -47,7 +52,7 @@ class EmbeddingExtractor(nn.Module):
         `ClothingPreprocessor.__call__` produces for the classifier.
         """
         image = self._cleanup.preprocess_image(image)
-        return self._clip_transform(image)
+        return self.to_clip_tensor(image)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         features = self.model.encode_image(x)

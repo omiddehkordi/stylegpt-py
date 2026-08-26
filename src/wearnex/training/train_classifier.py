@@ -89,7 +89,8 @@ def main() -> None:
     train_loader = DataLoader(train_set, batch_size=args.batch_size, shuffle=True, num_workers=DEFAULT_TRAINING_CONFIG.num_workers)
     val_loader = DataLoader(val_set, batch_size=args.batch_size, shuffle=False, num_workers=DEFAULT_TRAINING_CONFIG.num_workers)
 
-    model = ClothingClassifier(num_categories=len(full_dataset.class_to_idx)).to(device)
+    category_names = [full_dataset.idx_to_class[i] for i in range(len(full_dataset.idx_to_class))]
+    model = ClothingClassifier(category_names=category_names).to(device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=DEFAULT_TRAINING_CONFIG.weight_decay)
     criterion = nn.CrossEntropyLoss()
 

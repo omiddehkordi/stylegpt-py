@@ -82,10 +82,18 @@ class InferencePipeline:
         """Full pipeline for a single uploaded image: classification + similar items.
 
         This is the shape the web app's "upload a photo" endpoint should
-        return (see `api/main.py`).
+        return (see `api/main.py`). Cleans the image once (crop/denoise/
+        contrast) and reuses it for both models, rather than `classify()`
+        and `embed()` each re-running that cleanup independently.
         """
-        classification = self.classify(image)
-        embedding = self.embed(image)
+        cleaned = self.preprocessor.preprocess_image(image)
+
+        classifier_batch = self.preprocessor.to_tensor(cleaned).unsqueeze(0).to(self.device)
+        classification = self.classifier.predict(classifier_batch, top_k=3)[0]
+
+        embedding_batch = self.embedder.to_clip_tensor(cleaned).unsqueeze(0).to(self.device)
+        embedding = self.embedder.encode(embedding_batch)[0]
+
         similar = self.recommender.recommend_similar(embedding, k=k)
         return {
             "classification": classification,

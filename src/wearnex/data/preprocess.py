@@ -144,7 +144,16 @@ class ClothingPreprocessor:
             image = enhance_contrast(image)
         return resize_with_padding(image, self.image_size)
 
+    def to_tensor(self, image: Image.Image) -> torch.Tensor:
+        """Tensor-ify an already-cleaned image (see `preprocess_image`).
+
+        Split out so a caller that needs the same cleaned image for more
+        than one model (e.g. `InferencePipeline.analyze`, `build_index.py`)
+        can run the expensive crop/denoise/contrast steps once and reuse
+        the result, instead of re-cleaning per model.
+        """
+        return self._tensor_transform(image)
+
     def __call__(self, image: Image.Image) -> torch.Tensor:
         """Run the full pipeline, returning a normalized CHW tensor ready for a model."""
-        image = self.preprocess_image(image)
-        return self._tensor_transform(image)
+        return self.to_tensor(self.preprocess_image(image))

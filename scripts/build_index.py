@@ -21,7 +21,7 @@ import pandas as pd
 import torch
 from tqdm import tqdm
 
-from wearnex.config import CLOTHING_CATEGORIES, MODELS_DIR
+from wearnex.config import MODELS_DIR
 from wearnex.data.io import list_image_paths, load_image
 from wearnex.data.preprocess import ClothingPreprocessor
 from wearnex.models.classifier import ClothingClassifier
@@ -41,9 +41,7 @@ def main() -> None:
     device = get_device()
     preprocessor = ClothingPreprocessor(mode="eval")
     embedder = EmbeddingExtractor().to(device)
-    classifier = ClothingClassifier.load(
-        args.classifier, map_location=str(device), num_categories=len(CLOTHING_CATEGORIES)
-    ).to(device)
+    classifier = ClothingClassifier.load(args.classifier, map_location=str(device)).to(device)
 
     paths = list_image_paths(args.data_dir, recursive=True)
     if not paths:
@@ -55,9 +53,13 @@ def main() -> None:
     for i in tqdm(range(0, len(paths), args.batch_size), desc="embedding catalog"):
         batch_paths = paths[i:i + args.batch_size]
         images = [load_image(p) for p in batch_paths]
-        classifier_batch = torch.stack([preprocessor(img) for img in images]).to(device)
+        # Clean each image once and reuse it for both models, rather than
+        # letting the classifier and embedder each redo crop/denoise/contrast.
+        cleaned_images = [preprocessor.preprocess_image(img) for img in images]
+        classifier_batch = torch.stack([preprocessor.to_tensor(img) for img in cleaned_images]).to(device)
+        embedding_batch = torch.stack([embedder.to_clip_tensor(img) for img in cleaned_images]).to(device)
 
-        batch_embeddings = embedder.encode_images(images)
+        batch_embeddings = embedder.encode(embedding_batch)
         batch_predictions = classifier.predict(classifier_batch, top_k=1)
 
         for path, embedding, prediction in zip(batch_paths, batch_embeddings, batch_predictions):
