@@ -11,7 +11,7 @@ curated-outfit data) without changing the engine's call site.
 
 from __future__ import annotations
 
-from wearnex.config import OCCASION_CATEGORIES, OUTFIT_STYLES
+from wearnex.config import OCCASION_CATEGORIES, OUTFIT_STYLES, SEASON_CATEGORIES
 
 _PAIRINGS: dict[str, list[str]] = {
     "top": ["jeans", "pants", "shorts", "jacket", "skirt", "coat"],
@@ -133,3 +133,9 @@ def season_score(item_season: str | None, season: str | None) -> float:
     if season is None or not item_season:
         return 0.5
     return 1.0 if item_season == season else 0.3
+
+#prompts = {
+#        "season": [f"a clothing item for {s}" for s in SEASON_CATEGORIES],
+#        "style": [f"a {st} style garment" for st in OUTFIT_STYLES],
+#        "occasion": [f"clothing suited for {o}" for o in OCCASION_CATEGORIES],
+#    }
